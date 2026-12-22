@@ -1,8 +1,15 @@
+#![windows_subsystem = "windows"]
+
+mod draw;
+mod portable;
+mod refresh;
+mod settings;
 mod widget;
+mod windows_codex;
 use serde::Deserialize;
 use std::os::windows::process::CommandExt;
 use std::{
-    env, fs,
+    env,
     io::{Read, Write},
     path::PathBuf,
     process::{Command, Stdio},
@@ -14,9 +21,11 @@ use std::{
 #[serde(deny_unknown_fields)]
 struct Source {
     label: String,
+    #[serde(default)]
     distro: String,
     user: Option<String>,
     provider: String,
+    #[serde(default)]
     location: String,
     group: Option<String>,
 }
@@ -25,6 +34,12 @@ struct Source {
 struct Reading {
     remaining: f64,
     reset: Option<u64>,
+}
+
+impl Reading {
+    fn used(&self) -> f64 {
+        100.0 - self.remaining
+    }
 }
 
 #[derive(Deserialize)]
@@ -42,6 +57,9 @@ fn valid_name(s: &str) -> bool {
 }
 
 fn probe(source: &Source, allow_agy: bool) -> Result<Report, &'static str> {
+    if source.provider == "codex_windows" {
+        return windows_codex::probe();
+    }
     if source.provider == "agy" && !allow_agy {
         return Err("skipped (requires --allow-agy)");
     }
@@ -151,7 +169,23 @@ fn display(r: Option<Reading>, now: u64) -> String {
         }
         None => "reset unknown".into(),
     };
-    format!("{:5.1}%  {}", r.remaining, reset)
+    format!("{:5.1}%  {}", r.used(), reset)
+}
+
+fn valid_source(s: &Source) -> bool {
+    if s.label.trim().is_empty() || s.label.chars().any(char::is_control) {
+        return false;
+    }
+    if s.provider == "codex_windows" {
+        return s.distro.is_empty()
+            && s.user.is_none()
+            && s.location.is_empty()
+            && s.group.is_none();
+    }
+    matches!(s.provider.as_str(), "claude" | "codex" | "agy")
+        && valid_name(&s.distro)
+        && !s.location.is_empty()
+        && s.user.as_deref().is_none_or(valid_name)
 }
 
 fn options(args: &[String]) -> Option<(bool, Option<&str>)> {
@@ -170,6 +204,14 @@ fn options(args: &[String]) -> Option<(bool, Option<&str>)> {
 
 fn main() {
     let mut args: Vec<_> = env::args().skip(1).collect();
+    if args.is_empty() {
+        return portable::launch();
+    }
+    // Keep explicit terminal commands available without flashing a console in Explorer.
+    unsafe {
+        use windows_sys::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
+        AttachConsole(ATTACH_PARENT_PROCESS);
+    }
     if args == ["--demo"] {
         return widget::run(vec![], false);
     }
@@ -178,32 +220,21 @@ fn main() {
         return;
     }
     let widget_mode = args.first().is_some_and(|s| s == "--widget");
-    if widget_mode {
+    if widget_mode || args.first().is_some_and(|s| s == "--snapshot") {
         args.remove(0);
     }
     let Some((allow, only)) = options(&args) else {
-        eprintln!("Usage: quotabar [--widget] [--only LABEL] [--allow-agy] or quotabar --demo or quotabar --example");
+        eprintln!("Usage: quotabar [--widget | --snapshot] [--only LABEL] [--allow-agy] or quotabar --demo or quotabar --example");
         std::process::exit(2);
     };
-    let mut sources: Vec<Source> = fs::read("accounts.json")
-        .ok()
-        .and_then(|b| {
-            serde_json::from_slice(b.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&b)).ok()
-        })
-        .unwrap_or_default();
-    if sources.is_empty()
-        || sources.len() > 4
-        || sources.iter().any(|s| {
-            !valid_name(&s.distro)
-                || s.user.as_deref().is_some_and(|u| !valid_name(u))
-                || !matches!(s.provider.as_str(), "claude" | "codex" | "agy")
-                || s.label.trim().is_empty()
-                || s.label.chars().any(char::is_control)
-        })
-    {
-        eprintln!("Check accounts.json (1 to 4 entries). See accounts.example.json.");
+    let path = portable::settings_path(false);
+    let Some(mut sources) = portable::read(&path) else {
+        eprintln!(
+            "Check {} (1 to 4 entries). See accounts.example.json.",
+            path.display()
+        );
         std::process::exit(2);
-    }
+    };
     if let Some(label) = only {
         sources.retain(|s| s.label == label);
         if sources.len() != 1 {
@@ -222,7 +253,7 @@ fn main() {
         })
         .collect();
     let mut incomplete = false;
-    println!("{:20} {:26} Weekly remaining", "Source", "5h remaining");
+    println!("{:20} {:26} Weekly used", "Source", "5h used");
     for (label, job) in jobs {
         match job.join().unwrap_or(Err("worker failed")) {
             Ok(r) => {
@@ -267,7 +298,7 @@ fn reset_boundaries() {
             reset: Some(3600),
         })
     };
-    assert!(display(reading(), 0).contains("1h 00m"));
+    assert_eq!(display(reading(), 0), "100.0%  1h 00m");
     assert_eq!(display(reading(), 3600), "reset passed");
     assert_eq!(display(None, 0), "--");
 }
