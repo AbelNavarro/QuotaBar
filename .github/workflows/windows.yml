@@ -1,0 +1,91 @@
+# Builds and tests every change. Publishing a release attaches the executable
+# to it. To add files to an existing release, run this by hand with its tag.
+name: Windows build
+
+on:
+  push:
+    branches: [main, "ci/**"]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag that should receive the files, such as 0.3.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ (github.event.release.tag_name || inputs.tag) && format('refs/tags/{0}', github.event.release.tag_name || inputs.tag) || github.sha }}
+          persist-credentials: false
+
+      - name: Check that the tag matches the version
+        if: env.TAG != ''
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if (($env:TAG -replace '^v') -cne $version) { throw "Tag $env:TAG does not match version $version" }
+
+      - name: Test
+        run: |
+          cargo test --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B -m unittest discover -s tests
+
+      - name: Build
+        shell: pwsh
+        env:
+          # Also set in .cargo/config.toml, which older tags do not have.
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo build --release --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item target/release/quotabar.exe dist/
+          $hash = (Get-FileHash dist/quotabar.exe -Algorithm SHA256).Hash.ToLower()
+          Set-Content -Path dist/SHA256SUMS.txt -Value "$hash  quotabar.exe" -Encoding ascii
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: quotabar-windows-x64
+          path: dist/
+          if-no-files-found: error
+
+      - name: Run it on Windows
+        if: hashFiles('.github/scripts/smoke.ps1') != ''
+        shell: pwsh
+        run: ./.github/scripts/smoke.ps1 -Exe dist/quotabar.exe -Picture screenshot.png
+
+      - uses: actions/upload-artifact@v7
+        if: always() && hashFiles('screenshot.png') != ''
+        with:
+          name: screenshot
+          path: screenshot.png
+
+  attach:
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: quotabar-windows-x64
+          path: dist
+      - name: Attach the files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release upload "$TAG" dist/quotabar.exe dist/SHA256SUMS.txt --clobber
