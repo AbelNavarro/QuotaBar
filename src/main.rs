@@ -1,7 +1,9 @@
 #![windows_subsystem = "windows"]
 
+mod draw;
 mod portable;
 mod refresh;
+mod settings;
 mod widget;
 mod windows_codex;
 use serde::Deserialize;

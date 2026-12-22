@@ -91,9 +91,9 @@ pub fn active_path() -> PathBuf {
     settings_path(!env::args_os().skip(1).any(|s| s == "--widget"))
 }
 
-pub fn interval_not_saved() {
+pub fn choice_not_saved() {
     dialog(
-        "The refresh interval could not be saved. It applies until you quit QuotaBar.",
+        "Your choice could not be saved. It applies until you quit QuotaBar.",
         MB_OK | MB_ICONINFORMATION,
     );
 }

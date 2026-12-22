@@ -1,7 +1,11 @@
 fn main() {
     println!("cargo:rerun-if-changed=assets/quotabar.ico");
+    println!("cargo:rerun-if-changed=assets/quotabar.manifest");
     println!("cargo:rerun-if-changed=Cargo.toml");
     winres::WindowsResource::new()
+        // Windows only allows the taskbar strip (a layered child window) in
+        // programs that declare support for Windows 8 or later.
+        .set_manifest_file("assets/quotabar.manifest")
         .set_icon("assets/quotabar.ico")
         .set("ProductName", "QuotaBar")
         .set("FileDescription", "QuotaBar usage monitor")

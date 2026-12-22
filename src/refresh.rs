@@ -1,9 +1,6 @@
-//! When each source is checked again, and the saved refresh interval.
+//! When each source is checked again.
 use super::{Report, Source};
-use serde::{Deserialize, Serialize};
 use std::{
-    fs, io,
-    path::{Path, PathBuf},
     sync::mpsc::{Receiver, RecvTimeoutError, Sender},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -121,36 +118,6 @@ pub fn send(workers: &[Sender<Command>], command: Command) {
     }
 }
 
-#[derive(Deserialize, Serialize)]
-struct Settings {
-    refresh_minutes: u64,
-}
-
-/// Kept apart from the accounts file, which QuotaBar never rewrites.
-pub fn settings_path(accounts: &Path) -> PathBuf {
-    accounts.with_file_name("quotabar.settings.json")
-}
-
-pub fn load(path: &Path) -> u64 {
-    fs::read(path)
-        .ok()
-        .and_then(|data| {
-            let data = data.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&data);
-            serde_json::from_slice::<Settings>(data).ok()
-        })
-        .map(|s| s.refresh_minutes)
-        .filter(|m| MINUTES.contains(m))
-        .unwrap_or(DEFAULT_MINUTES)
-}
-
-pub fn save(path: &Path, minutes: u64) -> io::Result<()> {
-    let mut json = serde_json::to_string(&Settings {
-        refresh_minutes: minutes,
-    })?;
-    json.push('\n');
-    fs::write(path, json)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -255,28 +222,5 @@ mod tests {
         drop(results);
         tx.send(Command::Refresh).unwrap();
         worker.join().unwrap();
-    }
-
-    #[test]
-    fn settings_round_trip_and_bad_values_use_the_default() {
-        let dir = std::env::temp_dir().join(format!("quotabar-refresh-{}", std::process::id()));
-        fs::create_dir(&dir).unwrap();
-        let path = settings_path(&dir.join("accounts.json"));
-        assert_eq!(path, dir.join("quotabar.settings.json"));
-        assert_eq!(load(&path), 15);
-        for m in MINUTES {
-            save(&path, m).unwrap();
-            assert_eq!(load(&path), m);
-        }
-        for bad in [
-            "",
-            "[]",
-            r#"{"refresh_minutes":0}"#,
-            r#"{"refresh_minutes":7}"#,
-        ] {
-            fs::write(&path, bad).unwrap();
-            assert_eq!(load(&path), 15);
-        }
-        fs::remove_dir_all(dir).unwrap();
     }
 }

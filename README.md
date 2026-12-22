@@ -14,7 +14,9 @@ Double-click launch reads **quotabar.json** beside the executable and also recog
 
 Right-click and choose **Refresh now** to check every account immediately. **Refresh every** sets the automatic interval to 5, 15 (default), 30 or 60 minutes. The change applies at once and is saved in **quotabar.settings.json** beside the accounts file.
 
-Drag the strip to move it. **Right-click and choose Quit QuotaBar to exit.** Press Esc to dismiss the menu. In the older v0.2.0 preview, right-click exits immediately. The top row is five hours and the lower row is seven days. The overlay floats above other windows and can cover taskbar buttons. It uses system DPI and does not reserve space or remember its position.
+QuotaBar sits inside the taskbar, next to the notification area, and hides with it behind full-screen games and videos. Drag it sideways if it covers your taskbar buttons. The position is saved. Choose **Show in > Floating window** for a free window above everything else. QuotaBar also floats when the taskbar is on the left or right edge of the screen.
+
+**Right-click and choose Quit QuotaBar to exit.** Press Esc to dismiss the menu. In the older v0.2.0 preview, right-click exits immediately. The top row is five hours and the lower row is seven days. The pill beside each percentage shows the time until that quota resets. Amber means the reset is near: within an hour for five-hour quotas, or a day for weekly ones. Red means the quota is used up. The strip uses the primary taskbar and does not reserve space in it. A floating strip does not remember its position.
 
 ### Optional terminal controls
 
