@@ -86,8 +86,20 @@ fn open_editor(path: &Path) {
     }
 }
 
+/// The accounts file this run uses. Only --widget prefers the current folder.
+pub fn active_path() -> PathBuf {
+    settings_path(!env::args_os().skip(1).any(|s| s == "--widget"))
+}
+
+pub fn interval_not_saved() {
+    dialog(
+        "The refresh interval could not be saved. It applies until you quit QuotaBar.",
+        MB_OK | MB_ICONINFORMATION,
+    );
+}
+
 pub fn edit() {
-    let path = settings_path(!env::args_os().skip(1).any(|s| s == "--widget"));
+    let path = active_path();
     if !path.exists() && create(&path, include_str!("../accounts.example.json")).is_err() {
         dialog(
             "Could not create quotabar.json. Move QuotaBar to a writable folder and try again.",

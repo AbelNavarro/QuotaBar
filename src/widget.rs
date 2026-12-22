@@ -1,11 +1,16 @@
 //! A movable taskbar overlay. The UI thread owns all Win32 and display state.
-use super::{probe, Reading, Report, Source};
+use super::{
+    portable, probe,
+    refresh::{self, Command, Snapshot},
+    Reading, Report, Source,
+};
 use std::{
     cell::RefCell,
+    path::PathBuf,
     ptr::{null, null_mut},
     sync::mpsc,
     thread,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{SystemTime, UNIX_EPOCH},
 };
 use windows_sys::{
     core::w,
@@ -17,7 +22,6 @@ use windows_sys::{
     },
 };
 
-type Snapshot = Result<Report, &'static str>;
 struct Column {
     label: String,
     result: Snapshot,
@@ -26,6 +30,9 @@ struct Column {
 struct View {
     columns: Vec<Column>,
     updates: mpsc::Receiver<(usize, Snapshot)>,
+    workers: Vec<mpsc::Sender<Command>>,
+    minutes: u64,
+    settings: PathBuf,
     demo: bool,
 }
 thread_local! { static VIEW: RefCell<Option<View>> = const {RefCell::new(None)}; }
@@ -73,6 +80,9 @@ pub fn run(sources: Vec<Source>, allow: bool) {
     let demo = sources.is_empty();
     let (tx, updates) = mpsc::channel();
     let mut columns = Vec::new();
+    let mut workers = Vec::new();
+    let settings = refresh::settings_path(&portable::active_path());
+    let minutes = refresh::load(&settings);
     let palette = [0x88a2ff, 0xecc69b, 0xbce75e, 0xffb889];
     if demo {
         for (i, label) in ["Work", "Home", "Codex", "AGY"].iter().enumerate() {
@@ -100,34 +110,16 @@ pub fn run(sources: Vec<Source>, allow: bool) {
             color: palette[i],
         });
         let send = tx.clone();
-        thread::spawn(move || loop {
-            let result = probe(&source, allow);
-            let stop = (source.provider == "agy" && !allow)
-                || matches!(
-                    result,
-                    Err("auth"
-                        | "expired"
-                        | "identity"
-                        | "forbidden"
-                        | "missing_token"
-                        | "missing_account"
-                        | "store")
-                );
-            let wait = match &result {
-                Ok(report) => [&report.five_hour, &report.seven_day]
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|r| r.reset?.checked_sub(now()))
-                    .min()
-                    .unwrap_or(900)
-                    .clamp(60, 900),
-                Err("limited") => 3600,
-                Err(_) => 900,
-            };
-            if send.send((i, result)).is_err() || stop {
-                break;
-            }
-            thread::sleep(Duration::from_secs(wait));
+        let (worker, commands) = mpsc::channel();
+        workers.push(worker);
+        thread::spawn(move || {
+            refresh::poll(
+                &source,
+                minutes,
+                commands,
+                |s| probe(s, allow),
+                |result| send.send((i, result)).is_ok(),
+            )
         });
     }
     let count = columns.len() as i32;
@@ -135,6 +127,9 @@ pub fn run(sources: Vec<Source>, allow: bool) {
         *v.borrow_mut() = Some(View {
             columns,
             updates,
+            workers,
+            minutes,
+            settings,
             demo,
         })
     });
@@ -205,13 +200,52 @@ fn scale(n: i32) -> i32 {
 unsafe fn show_menu(hwnd: HWND) {
     const QUIT: usize = 2;
     const EDIT: usize = 3;
+    const REFRESH: usize = 4;
+    // Interval items use this base plus their number of minutes.
+    const EVERY: usize = 100;
+    let Some((minutes, live)) = VIEW.with(|v| {
+        v.borrow()
+            .as_ref()
+            .map(|view| (view.minutes, !view.workers.is_empty()))
+    }) else {
+        return;
+    };
     let menu = CreatePopupMenu();
     if menu.is_null() {
         return;
     }
+    let every = CreatePopupMenu();
+    let mut ready = !every.is_null();
+    for m in refresh::MINUTES {
+        let label: Vec<u16> = format!("{m} minutes").encode_utf16().chain([0]).collect();
+        ready = ready && AppendMenuW(every, MF_STRING, EVERY + m as usize, label.as_ptr()) != 0;
+    }
+    if ready {
+        CheckMenuRadioItem(
+            every,
+            (EVERY as u64 + refresh::MINUTES[0]) as u32,
+            (EVERY as u64 + refresh::MINUTES[refresh::MINUTES.len() - 1]) as u32,
+            (EVERY as u64 + minutes) as u32,
+            MF_BYCOMMAND,
+        );
+    }
+    // The demo has nothing to fetch.
+    let refresh_state = if live {
+        MF_STRING
+    } else {
+        MF_STRING | MF_GRAYED
+    };
+    ready = ready && AppendMenuW(menu, refresh_state, REFRESH, w!("Refresh now")) != 0;
+    // Once attached, the submenu is destroyed together with its parent.
+    let attached = ready && AppendMenuW(menu, MF_POPUP, every as usize, w!("Refresh every")) != 0;
+    if !attached && !every.is_null() {
+        DestroyMenu(every);
+    }
     let mut pt = POINT::default();
     let mut choice = 0;
-    if GetCursorPos(&mut pt) != 0
+    if attached
+        && AppendMenuW(menu, MF_SEPARATOR, 0, null()) != 0
+        && GetCursorPos(&mut pt) != 0
         && AppendMenuW(menu, MF_STRING, 1, w!("Keep open")) != 0
         && AppendMenuW(menu, MF_STRING, EDIT, w!("Edit accounts…")) != 0
         && AppendMenuW(menu, MF_STRING, QUIT, w!("Quit QuotaBar")) != 0
@@ -229,9 +263,39 @@ unsafe fn show_menu(hwnd: HWND) {
     }
     DestroyMenu(menu);
     if choice == EDIT as i32 {
-        crate::portable::edit();
+        portable::edit();
     } else if choice == QUIT as i32 {
         DestroyWindow(hwnd);
+    } else if choice == REFRESH as i32 {
+        refresh_now(hwnd);
+    } else if choice > EVERY as i32 {
+        set_interval(choice as u64 - EVERY as u64);
+    }
+}
+
+unsafe fn refresh_now(hwnd: HWND) {
+    VIEW.with(|v| {
+        if let Some(view) = v.borrow_mut().as_mut() {
+            for column in &mut view.columns {
+                column.result = Err("loading");
+            }
+            refresh::send(&view.workers, Command::Refresh);
+        }
+    });
+    InvalidateRect(hwnd, null(), 0);
+}
+
+fn set_interval(minutes: u64) {
+    let saved = VIEW.with(|v| {
+        v.borrow_mut().as_mut().is_none_or(|view| {
+            view.minutes = minutes;
+            refresh::send(&view.workers, Command::Every(minutes));
+            refresh::save(&view.settings, minutes).is_ok()
+        })
+    });
+    // The message box runs its own loop, so VIEW must not be borrowed here.
+    if !saved {
+        portable::interval_not_saved();
     }
 }
 

@@ -12,6 +12,8 @@ On first launch choose **Yes** to check your existing Windows Codex login, **No*
 
 Double-click launch reads **quotabar.json** beside the executable and also recognizes an existing **accounts.json** there. Move your settings with the executable to keep your selections. The settings file contains labels and source locations. Never put tokens in it. If you have configured Antigravity, confirm the executable path each time you launch to enable its CLI.
 
+Right-click and choose **Refresh now** to check every account immediately. **Refresh every** sets the automatic interval to 5, 15 (default), 30 or 60 minutes. The change applies at once and is saved in **quotabar.settings.json** beside the accounts file.
+
 Drag the strip to move it. **Right-click and choose Quit QuotaBar to exit.** Press Esc to dismiss the menu. In the older v0.2.0 preview, right-click exits immediately. The top row is five hours and the lower row is seven days. The overlay floats above other windows and can cover taskbar buttons. It uses system DPI and does not reserve space or remember its position.
 
 ### Optional terminal controls
@@ -24,7 +26,7 @@ Run these commands from a trusted folder. Explicit terminal commands look for se
 .\quotabar.exe --widget
 ~~~
 
-Use `--widget --allow-agy` only if you accept repeated Antigravity CLI quota calls and possible CLI-managed login renewal. Each enabled source runs independently every 15 minutes or near a reset. Rate limits pause polling for an hour. On an expired Claude or Codex token the column shows Expired and pauses. Use the provider normally to renew the login and restart QuotaBar. It never prompts a model to refresh a token.
+Use `--widget --allow-agy` only if you accept repeated Antigravity CLI quota calls and possible CLI-managed login renewal. Each enabled source runs independently at the chosen interval, or sooner when a quota resets. Rate limits pause automatic polling for an hour at any interval. Refresh now skips that pause, so use it sparingly while Rate limited appears. On an expired Claude or Codex token the column shows Expired and pauses. Use the provider normally to renew the login, then choose Refresh now. It never prompts a model to refresh a token.
 
 ## Build from source
 
