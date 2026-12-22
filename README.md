@@ -1,0 +1,53 @@
+# QuotaBar
+
+A [Colluvio](https://colluvio.org) experiment for checking coding quotas across WSL2 environments from Windows.
+
+The first milestone is a one-shot terminal probe. Each configured source gets a row with remaining percentages and time to reset. The taskbar UI is future work.
+
+## Run locally
+
+Use a Windows Rust toolchain with a working linker. Each selected WSL2 distribution needs /usr/bin/python3 (3.9 or later recommended), GNU timeout, and an existing provider login. No pip dependencies. Use only distributions, executables and configuration files you trust.
+
+~~~powershell
+cargo build --locked
+Copy-Item accounts.example.json accounts.json
+~~~
+
+Edit the local accounts.json before running. The example uses placeholder labels and distro names. Check the names with `wsl --list --verbose`. Each entry accepts an optional Linux `user` and uses the distro default otherwise. Use a Linux absolute path or a path starting with ~/ in that user's home. One to four entries are supported. Each entry follows the current login at its location, so check labels after changing accounts.
+
+~~~powershell
+.\target\debug\quotabar.exe
+~~~
+
+To include Google Antigravity CLI, check the installed version and path first. Its own authentication may refresh and save credentials. Run only if that is acceptable.
+
+~~~powershell
+.\target\debug\quotabar.exe --allow-agy
+~~~
+
+| Provider | Location | Behavior |
+| --- | --- | --- |
+| claude | Claude Code configuration directory | Reads existing file-backed OAuth credentials. Expired tokens return expired. No prompt or login command. |
+| codex | CODEX_HOME directory | Requires ChatGPT file authentication and a matching response account ID. Explicit non-file stores are unsupported. For explicit store settings use Python 3.11+. |
+| agy | Path to the Linux agy executable | Calls [agy usage --json](https://antigravity.google/docs/cli/commands/usage/) (v1.5.22+). Set group to an exact reported name. Default is Gemini Models. |
+
+## Boundaries
+
+The Rust host sends an embedded Python reader over stdin to each selected WSL distribution. Starting a probe can start a stopped distribution. Claude and Codex use direct HTTPS GET requests to undocumented usage endpoints on api.anthropic.com and chatgpt.com. These endpoints and response formats may change. The reader does not follow redirects, refresh these logins or call model endpoints. It assumes default file storage when Codex has no explicit store setting. Confirm that the file is current before use. Shell aliases and interactive settings are not loaded.
+
+Provider credentials stay inside the selected Linux environment. The reader returns normalized quota values and error categories. No disk cache, telemetry, background polling, installation or changes to existing widgets. Never commit accounts.json, credentials or provider output. The AGY process is third-party software with its own behavior.
+
+A missing period displays --. Expired windows display reset passed. A missing reset time is shown as unknown. The probe makes no automatic retries. Exit codes are 0 for complete results, 1 for partial or skipped results, 2 for invalid configuration or arguments. Check the selected file and distro for missing, the current login for auth or expired, and provider compatibility for schema, group or identity. Respect rate limits if limited appears.
+
+## Offline tests
+
+~~~powershell
+cargo test --locked
+python -B -m unittest discover -s tests -v
+~~~
+
+The tests use synthetic data. No provider account is required.
+
+## Project status
+
+Public prototype. License selection is pending. No open-source license has been granted yet.
