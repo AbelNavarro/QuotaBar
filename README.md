@@ -2,9 +2,29 @@
 
 A [Colluvio](https://colluvio.org) experiment for checking coding quotas across WSL2 environments from Windows.
 
-The first milestone is a one-shot terminal probe. Each configured source gets a row with remaining percentages and time to reset. The taskbar UI is future work.
+See five-hour and weekly quotas side by side for up to four WSL2 logins. The Windows overlay shows the percentage remaining and time to reset. A terminal mode prints a single snapshot.
 
-## Run locally
+## Windows preview
+
+Download **quotabar.exe** from [GitHub Releases](https://github.com/AbelNavarro/QuotaBar/releases). The preview is unsigned. Compare its SHA-256 with the release checksum. From PowerShell in a trusted folder, try the sample widget without accessing WSL or any accounts.
+
+~~~powershell
+.\quotabar.exe --demo
+~~~
+
+Drag the strip to move it. **Right-click anywhere on it to quit.** The top row is five hours and the lower row is seven days. The overlay floats above other windows and can cover taskbar buttons. It uses system DPI and does not reserve space or remember its position.
+
+Create a configuration once, edit the paths and short labels, then start the widget.
+
+~~~powershell
+if (!(Test-Path accounts.json)) { .\quotabar.exe --example | Set-Content -Encoding utf8 accounts.json }
+notepad accounts.json
+.\quotabar.exe --widget
+~~~
+
+Use `--widget --allow-agy` only if you accept repeated Antigravity CLI quota calls and possible CLI-managed login renewal. Each enabled source runs independently every 15 minutes or near a reset. Rate limits pause polling for an hour. On an expired Claude or Codex token the column shows Expired and pauses. Use the provider normally to renew the login and restart QuotaBar. It never prompts a model to refresh a token.
+
+## Build from source
 
 Use a Windows Rust toolchain with a working linker. Each selected WSL2 distribution needs /usr/bin/python3 (3.9 or later recommended), GNU timeout, and an existing provider login. No pip dependencies. Use only distributions, executables and configuration files you trust.
 
@@ -39,9 +59,9 @@ To include Google Antigravity CLI, check the installed version and path first. I
 
 The Rust host sends an embedded Python reader over stdin to each selected WSL distribution. Starting a probe can start a stopped distribution. Claude and Codex use direct HTTPS GET requests to undocumented usage endpoints on api.anthropic.com and chatgpt.com. These endpoints and response formats may change. The reader does not follow redirects, refresh these logins or call model endpoints. It assumes default file storage when Codex has no explicit store setting. Confirm that the file is current before use. Shell aliases and interactive settings are not loaded.
 
-Provider credentials stay inside the selected Linux environment. The reader returns normalized quota values and error categories. No disk cache, telemetry, background polling, installation or changes to existing widgets. Never commit accounts.json, credentials or provider output. The AGY process is third-party software with its own behavior.
+Provider credentials stay inside the selected Linux environment. The reader returns normalized quota values and error categories. No disk cache, telemetry, installation or changes to existing widgets. Only widget mode polls in the background. Never commit accounts.json, credentials or provider output. The AGY process is third-party software with its own behavior.
 
-A missing period displays --. Expired windows display reset passed. A missing reset time is shown as unknown. The probe makes no automatic retries. Exit codes are 0 for complete results, 1 for partial or skipped results, 2 for invalid configuration or arguments. Check the selected file and distro for missing, the current login for auth or expired, and provider compatibility for schema, group or identity. Respect rate limits if limited appears.
+In terminal mode a missing period displays --. Expired windows display reset passed. A missing reset time is shown as unknown. The single check makes no automatic retries. Exit codes are 0 for complete results, 1 for partial or skipped results, 2 for invalid configuration or arguments. Check the selected file and distro for missing, the current login for auth or expired, and provider compatibility for schema, group or identity. Respect rate limits if limited appears.
 
 ## Offline tests
 

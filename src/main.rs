@@ -1,4 +1,6 @@
+mod widget;
 use serde::Deserialize;
+use std::os::windows::process::CommandExt;
 use std::{
     env, fs,
     io::{Read, Write},
@@ -8,7 +10,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Source {
     label: String,
@@ -67,6 +69,7 @@ fn probe(source: &Source, allow_agy: bool) -> Result<Report, &'static str> {
         source.group.as_deref().unwrap_or("Gemini Models"),
     ]);
     let mut child = cmd
+        .creation_flags(0x08000000)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -166,9 +169,20 @@ fn options(args: &[String]) -> Option<(bool, Option<&str>)> {
 }
 
 fn main() {
-    let args: Vec<_> = env::args().skip(1).collect();
+    let mut args: Vec<_> = env::args().skip(1).collect();
+    if args == ["--demo"] {
+        return widget::run(vec![], false);
+    }
+    if args == ["--example"] {
+        print!("{}", include_str!("../accounts.example.json"));
+        return;
+    }
+    let widget_mode = args.first().is_some_and(|s| s == "--widget");
+    if widget_mode {
+        args.remove(0);
+    }
     let Some((allow, only)) = options(&args) else {
-        eprintln!("Usage: quotabar [--only LABEL] [--allow-agy]");
+        eprintln!("Usage: quotabar [--widget] [--only LABEL] [--allow-agy] or quotabar --demo or quotabar --example");
         std::process::exit(2);
     };
     let mut sources: Vec<Source> = fs::read("accounts.json")
@@ -196,6 +210,9 @@ fn main() {
             eprintln!("--only requires exactly one matching label.");
             std::process::exit(2);
         }
+    }
+    if widget_mode {
+        return widget::run(sources, allow);
     }
     let jobs: Vec<_> = sources
         .into_iter()
