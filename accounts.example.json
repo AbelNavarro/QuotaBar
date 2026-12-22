@@ -1,0 +1,6 @@
+[
+  {"label":"Claude A","provider":"claude","distro":"Debian","location":"~/.claude"},
+  {"label":"Claude B","provider":"claude","distro":"Ubuntu-22.04","location":"~/.claude"},
+  {"label":"Codex","provider":"codex","distro":"Debian","location":"~/.codex"},
+  {"label":"Antigravity","provider":"agy","distro":"Debian","location":"~/.local/bin/agy","group":"Gemini Models"}
+]

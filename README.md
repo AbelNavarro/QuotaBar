@@ -19,6 +19,10 @@ Edit the local accounts.json before running. The example uses placeholder labels
 .\target\debug\quotabar.exe
 ~~~
 
+To check a single login, use `quotabar.exe --only "Claude A"` with the exact label from accounts.json. An absent or ambiguous match stops the run before contacting any provider. PowerShell files saved with a UTF-8 byte order mark are accepted.
+
+For Codex, missing_account and missing_token indicate incomplete local credentials. A rejected request returns auth, or expired when the rejected token also carries a past expiration time. The timestamp is a diagnostic hint only. The probe never uses token claims to choose an identity, sign in, or retry.
+
 To include Google Antigravity CLI, check the installed version and path first. Its own authentication may refresh and save credentials. Run only if that is acceptable.
 
 ~~~powershell

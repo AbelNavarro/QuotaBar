@@ -1,0 +1,5 @@
+/target/
+/accounts.json
+__pycache__/
+*.local.*
+.env
