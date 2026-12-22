@@ -1,5 +1,6 @@
 /target/
 /accounts.json
+/quotabar.json
 __pycache__/
 *.local.*
 .env

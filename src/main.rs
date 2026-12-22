@@ -1,9 +1,12 @@
+#![windows_subsystem = "windows"]
+
+mod portable;
 mod widget;
 mod windows_codex;
 use serde::Deserialize;
 use std::os::windows::process::CommandExt;
 use std::{
-    env, fs,
+    env,
     io::{Read, Write},
     path::PathBuf,
     process::{Command, Stdio},
@@ -198,6 +201,14 @@ fn options(args: &[String]) -> Option<(bool, Option<&str>)> {
 
 fn main() {
     let mut args: Vec<_> = env::args().skip(1).collect();
+    if args.is_empty() {
+        return portable::launch();
+    }
+    // Keep explicit terminal commands available without flashing a console in Explorer.
+    unsafe {
+        use windows_sys::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
+        AttachConsole(ATTACH_PARENT_PROCESS);
+    }
     if args == ["--demo"] {
         return widget::run(vec![], false);
     }
@@ -206,23 +217,21 @@ fn main() {
         return;
     }
     let widget_mode = args.first().is_some_and(|s| s == "--widget");
-    if widget_mode {
+    if widget_mode || args.first().is_some_and(|s| s == "--snapshot") {
         args.remove(0);
     }
     let Some((allow, only)) = options(&args) else {
-        eprintln!("Usage: quotabar [--widget] [--only LABEL] [--allow-agy] or quotabar --demo or quotabar --example");
+        eprintln!("Usage: quotabar [--widget | --snapshot] [--only LABEL] [--allow-agy] or quotabar --demo or quotabar --example");
         std::process::exit(2);
     };
-    let mut sources: Vec<Source> = fs::read("accounts.json")
-        .ok()
-        .and_then(|b| {
-            serde_json::from_slice(b.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&b)).ok()
-        })
-        .unwrap_or_default();
-    if sources.is_empty() || sources.len() > 4 || sources.iter().any(|s| !valid_source(s)) {
-        eprintln!("Check accounts.json (1 to 4 entries). See accounts.example.json.");
+    let path = portable::settings_path(false);
+    let Some(mut sources) = portable::read(&path) else {
+        eprintln!(
+            "Check {} (1 to 4 entries). See accounts.example.json.",
+            path.display()
+        );
         std::process::exit(2);
-    }
+    };
     if let Some(label) = only {
         sources.retain(|s| s.label == label);
         if sources.len() != 1 {

@@ -350,7 +350,7 @@ dependencies = [
 
 [[package]]
 name = "quotabar"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "native-tls",
  "serde",
@@ -358,6 +358,7 @@ dependencies = [
  "toml",
  "ureq",
  "windows-sys",
+ "winres",
 ]
 
 [[package]]
@@ -593,6 +594,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
 dependencies = [
  "windows-link",
+]
+
+[[package]]
+name = "winres"
+version = "0.1.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b68db261ef59e9e52806f688020631e987592bd83619edccda9c47d42cde4f6c"
+dependencies = [
+ "toml",
 ]
 
 [[package]]

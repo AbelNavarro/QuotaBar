@@ -144,6 +144,7 @@ pub fn run(sources: Vec<Source>, allow: bool) {
         let name = w!("Colluvio.QuotaBar");
         let class = WNDCLASSW {
             lpfnWndProc: Some(handle),
+            hIcon: LoadIconW(instance, 1usize as *const u16),
             hInstance: instance,
             lpszClassName: name,
             hCursor: LoadCursorW(null_mut(), IDC_SIZEALL),
@@ -203,6 +204,7 @@ fn scale(n: i32) -> i32 {
 
 unsafe fn show_menu(hwnd: HWND) {
     const QUIT: usize = 2;
+    const EDIT: usize = 3;
     let menu = CreatePopupMenu();
     if menu.is_null() {
         return;
@@ -211,6 +213,7 @@ unsafe fn show_menu(hwnd: HWND) {
     let mut choice = 0;
     if GetCursorPos(&mut pt) != 0
         && AppendMenuW(menu, MF_STRING, 1, w!("Keep open")) != 0
+        && AppendMenuW(menu, MF_STRING, EDIT, w!("Edit accounts…")) != 0
         && AppendMenuW(menu, MF_STRING, QUIT, w!("Quit QuotaBar")) != 0
     {
         SetForegroundWindow(hwnd);
@@ -225,7 +228,9 @@ unsafe fn show_menu(hwnd: HWND) {
         );
     }
     DestroyMenu(menu);
-    if choice == QUIT as i32 {
+    if choice == EDIT as i32 {
+        crate::portable::edit();
+    } else if choice == QUIT as i32 {
         DestroyWindow(hwnd);
     }
 }
