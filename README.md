@@ -12,7 +12,7 @@ Download **quotabar.exe** from [GitHub Releases](https://github.com/AbelNavarro/
 .\quotabar.exe --demo
 ~~~
 
-Drag the strip to move it. **Right-click anywhere on it to quit.** The top row is five hours and the lower row is seven days. The overlay floats above other windows and can cover taskbar buttons. It uses system DPI and does not reserve space or remember its position.
+Drag the strip to move it. **Right-click and choose Quit QuotaBar to exit.** Press Esc to dismiss the menu. In the older v0.2.0 preview, right-click exits immediately. The top row is five hours and the lower row is seven days. The overlay floats above other windows and can cover taskbar buttons. It uses system DPI and does not reserve space or remember its position.
 
 Create a configuration once, edit the paths and short labels, then start the widget.
 

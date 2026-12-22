@@ -200,11 +200,43 @@ pub fn run(sources: Vec<Source>, allow: bool) {
 fn scale(n: i32) -> i32 {
     unsafe { (n * GetDpiForSystem() as i32 + 48) / 96 }
 }
+
+unsafe fn show_menu(hwnd: HWND) {
+    const QUIT: usize = 2;
+    let menu = CreatePopupMenu();
+    if menu.is_null() {
+        return;
+    }
+    let mut pt = POINT::default();
+    let mut choice = 0;
+    if GetCursorPos(&mut pt) != 0
+        && AppendMenuW(menu, MF_STRING, 1, w!("Keep open")) != 0
+        && AppendMenuW(menu, MF_STRING, QUIT, w!("Quit QuotaBar")) != 0
+    {
+        SetForegroundWindow(hwnd);
+        choice = TrackPopupMenu(
+            menu,
+            TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
+            pt.x,
+            pt.y,
+            0,
+            hwnd,
+            null(),
+        );
+    }
+    DestroyMenu(menu);
+    if choice == QUIT as i32 {
+        DestroyWindow(hwnd);
+    }
+}
+
 unsafe extern "system" fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
         WM_NCHITTEST => HTCAPTION as isize,
-        WM_NCRBUTTONDOWN | WM_RBUTTONDOWN => {
-            DestroyWindow(hwnd);
+        // Keep native caption dragging. Never quit on a mouse press or double-click.
+        WM_NCLBUTTONDBLCLK | WM_NCRBUTTONDOWN | WM_RBUTTONDOWN => 0,
+        WM_NCRBUTTONUP | WM_RBUTTONUP | WM_CONTEXTMENU => {
+            show_menu(hwnd);
             0
         }
         WM_DESTROY => {
