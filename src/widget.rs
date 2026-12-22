@@ -530,7 +530,6 @@ unsafe fn show_menu() {
         }
     }
     AppendMenuW(menu, MF_SEPARATOR, 0, null());
-    AppendMenuW(menu, MF_STRING, 1, w!("Keep open"));
     AppendMenuW(menu, MF_STRING, EDIT, w!("Edit accounts…"));
     AppendMenuW(menu, MF_STRING, QUIT, w!("Quit QuotaBar"));
     let mut pt = POINT::default();
