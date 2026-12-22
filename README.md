@@ -72,6 +72,6 @@ Terminal commands, error meanings, privacy details and build steps are in the [r
 
 ## License
 
-Not chosen yet. No open-source license has been granted.
+[MIT](LICENSE)
 
 QuotaBar is a [Colluvio](https://colluvio.org) experiment. It is not affiliated with Anthropic, OpenAI or Google.
