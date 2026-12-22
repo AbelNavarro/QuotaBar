@@ -2,7 +2,7 @@
 
 A [Colluvio](https://colluvio.org) experiment for checking coding quotas across WSL2 environments from Windows.
 
-See five-hour and weekly quotas side by side for up to four WSL2 logins. The Windows overlay shows the percentage remaining and time to reset. A terminal mode prints a single snapshot.
+See five-hour and weekly quotas side by side for up to four logins. From 0.2.1, the Windows overlay and terminal show **percentage used** and time to reset. Bars fill as usage increases. The 0.2.0 preview displays remaining quota.
 
 ## Windows preview
 
@@ -53,13 +53,16 @@ To include Google Antigravity CLI, check the installed version and path first. I
 | --- | --- | --- |
 | claude | Claude Code configuration directory | Reads existing file-backed OAuth credentials. Expired tokens return expired. No prompt or login command. |
 | codex | CODEX_HOME directory | Requires ChatGPT file authentication and a matching response account ID. Explicit non-file stores are unsupported. For explicit store settings use Python 3.11+. |
+| codex_windows | Omit distro, user and location | Reads the native Windows Codex file session. No CLI invocation or login renewal. |
 | agy | Path to the Linux agy executable | Calls [agy usage --json](https://antigravity.google/docs/cli/commands/usage/) (v1.5.22+). Set group to an exact reported name. Default is Gemini Models. |
+
+To follow the Windows Codex login, use `{"label":"Codex","provider":"codex_windows"}` in your local array. This reads auth.json under the Windows process's CODEX_HOME or, when unset, %USERPROFILE%\.codex. The usage response must match the requested account ID. Windows and WSL sessions expire independently. There is no automatic switch between them.
 
 ## Boundaries
 
 The Rust host sends an embedded Python reader over stdin to each selected WSL distribution. Starting a probe can start a stopped distribution. Claude and Codex use direct HTTPS GET requests to undocumented usage endpoints on api.anthropic.com and chatgpt.com. These endpoints and response formats may change. The reader does not follow redirects, refresh these logins or call model endpoints. It assumes default file storage when Codex has no explicit store setting. Confirm that the file is current before use. Shell aliases and interactive settings are not loaded.
 
-Provider credentials stay inside the selected Linux environment. The reader returns normalized quota values and error categories. No disk cache, telemetry, installation or changes to existing widgets. Only widget mode polls in the background. Never commit accounts.json, credentials or provider output. The AGY process is third-party software with its own behavior.
+WSL credentials stay in their selected Linux environment. The native Windows reader contacts ChatGPT directly from Windows. No disk cache, telemetry, installation or changes to existing widgets. Only widget mode polls in the background. Never commit accounts.json, credentials or provider output. The AGY process is third-party software with its own behavior.
 
 In terminal mode a missing period displays --. Expired windows display reset passed. A missing reset time is shown as unknown. The single check makes no automatic retries. Exit codes are 0 for complete results, 1 for partial or skipped results, 2 for invalid configuration or arguments. Check the selected file and distro for missing, the current login for auth or expired, and provider compatibility for schema, group or identity. Respect rate limits if limited appears.
 

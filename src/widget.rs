@@ -66,10 +66,7 @@ fn value(r: Option<&Reading>, t: u64) -> (String, f64) {
         }
         None => "—".into(),
     };
-    (
-        format!("{:.0}%  {countdown}", r.remaining),
-        r.remaining / 100.,
-    )
+    (format!("{:.0}%  {countdown}", r.used()), r.used() / 100.)
 }
 
 pub fn run(sources: Vec<Source>, allow: bool) {
@@ -343,7 +340,17 @@ fn reset_and_missing_are_distinct() {
         remaining: 0.,
         reset: Some(3600),
     };
-    assert_eq!(value(Some(&r), 0).0, "0%  1:00");
+    assert_eq!(value(Some(&r), 0), ("100%  1:00".into(), 1.0));
+    let partial = Reading {
+        remaining: 79.,
+        reset: None,
+    };
+    assert_eq!(value(Some(&partial), 0), ("21%  —".into(), 0.21));
+    let full = Reading {
+        remaining: 100.,
+        reset: None,
+    };
+    assert_eq!(value(Some(&full), 0), ("0%  —".into(), 0.));
     assert_eq!(value(Some(&r), 3600).0, "Reset due");
     assert_eq!(value(None, 0).0, "—");
 }
